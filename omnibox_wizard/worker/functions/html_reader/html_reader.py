@@ -357,14 +357,11 @@ class HTMLReaderV2(BaseFunction):
     @tracer.start_as_current_span("main")
     async def main(self, task: Task, trace_info: TraceInfo) -> dict:
         input_dict = task.input
-        html = input_dict["html"]
         url = input_dict["url"]
-
         if input_dict.get("onboarding_asset_id") == ASSET_ID and url == FINAL_URL:
-            return build_onboarding_content(
-                html, input_dict.get("title", "")
-            ).model_dump(exclude_none=True)
+            return build_onboarding_content().model_dump(exclude_none=True)
 
+        html = input_dict["html"]
         html = Preprocessor.fix_lazy_images(html)
         html = Preprocessor.convert_img_src(url, html)
         html = Preprocessor.remove_noscript(html)

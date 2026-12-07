@@ -1,7 +1,6 @@
 import base64
+import json
 from pathlib import Path
-
-from bs4 import BeautifulSoup
 
 from wizard_common.worker.entity import GeneratedContent, Image
 
@@ -11,11 +10,15 @@ ASSET_ID = "xhs-onboarding-3385-v1"
 IMAGE_DIR = Path(__file__).with_name("onboarding_3385")
 
 
-def build_onboarding_content(html: str, title: str) -> GeneratedContent:
-    body = BeautifulSoup(html, "html.parser").select_one(
-        "div#detail-desc span.note-text"
-    )
-    if body is None or not (text := body.get_text().strip()) or not title:
+def load_onboarding_note() -> dict[str, str]:
+    return json.loads((IMAGE_DIR / "note.json").read_text(encoding="utf-8"))
+
+
+def build_onboarding_content() -> GeneratedContent:
+    note = load_onboarding_note()
+    title = note["title"].strip()
+    text = note["body"].strip()
+    if not text or not title:
         raise ValueError("Invalid fixed onboarding text")
 
     images = []

@@ -13,13 +13,9 @@ from omnibox_wizard.worker.functions.html_reader.onboarding import (
     ASSET_ID,
     FINAL_URL,
     SOURCE_URL,
+    load_onboarding_note,
 )
-from omnibox_wizard.worker.functions.web_analysis import WebAnalysisFunction
 from wizard_common.worker.entity import TaskFunction
-
-HTML = (
-    '<div id="detail-desc"><span class="note-text">Fixed note &amp; text</span></div>'
-)
 
 
 class TaskStub:
@@ -33,37 +29,42 @@ class TaskStub:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "url,has_asset", [(SOURCE_URL, True), ("https://example.com", False)]
-)
-async def test_fixed_asset_flows_only_from_allowlisted_link(url, has_asset):
+async def test_fixed_link_bypasses_scrape_and_collects_bundled_note():
     collector = CollectUrlFunction.__new__(CollectUrlFunction)
-    collector._scrape_url = AsyncMock(
-        return_value=ScrapeResponseDto(
-            final_url=FINAL_URL,
-            title="Fixed title",
-            html=HTML,
-            onboarding_asset_id=ASSET_ID,
-        )
-    )
-    result = await collector.run(TaskStub({"url": url}), None)
-    analysis_input = result["next_tasks"][0]["input"]
-    assert ("onboarding_asset_id" in analysis_input) is has_asset
-
-    analysis = WebAnalysisFunction.__new__(WebAnalysisFunction)
-    next_task = (await analysis.run(TaskStub(analysis_input), None))["next_tasks"][0]
+    collector._scrape_url = AsyncMock(side_effect=AssertionError("Unexpected scrape"))
+    result = await collector.run(TaskStub({"url": SOURCE_URL}), None)
+    collector._scrape_url.assert_not_called()
+    next_task = result["next_tasks"][0]
     assert next_task["function"] == TaskFunction.COLLECT
-    assert ("onboarding_asset_id" in next_task["input"]) is has_asset
-    if not has_asset:
-        return
+    assert next_task["input"]["url"] == FINAL_URL
+    assert next_task["input"]["onboarding_asset_id"] == ASSET_ID
+    assert "html" not in next_task["input"]
 
     reader = HTMLReaderV2.__new__(HTMLReaderV2)
     output = await reader.main(TaskStub(next_task["input"]), None)
-    assert output["title"] == "Fixed title"
-    assert "Fixed note & text" in output["markdown"]
+    note = load_onboarding_note()
+    assert output["title"] == note["title"] == result["title"]
+    assert note["body"] in output["markdown"]
     assert len(output["images"]) == 6
     for position, image in enumerate(output["images"], 1):
         assert image["name"] == f"image-{position:02}.webp"
         assert image["link"] in output["markdown"]
         assert image["mimetype"] == "image/webp"
         assert base64.b64decode(image["data"])[8:12] == b"WEBP"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("url", ["https://xhslink.cn/o/another", SOURCE_URL + "x"])
+async def test_other_links_keep_normal_scrape_and_analysis(url):
+    collector = CollectUrlFunction.__new__(CollectUrlFunction)
+    collector._scrape_url = AsyncMock(
+        return_value=ScrapeResponseDto(
+            final_url=url, html="<p>Normal</p>", title="Normal"
+        )
+    )
+    result = await collector.run(TaskStub({"url": url}), None)
+    collector._scrape_url.assert_awaited_once_with(url)
+    assert result["next_tasks"][0] == {
+        "function": TaskFunction.WEB_ANALYSIS,
+        "input": {"url": url, "html": "<p>Normal</p>", "title": "Normal"},
+    }

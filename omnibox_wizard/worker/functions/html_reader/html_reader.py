@@ -59,6 +59,11 @@ from omnibox_wizard.worker.functions.html_reader.selectors.zhihu_a import (
 from omnibox_wizard.worker.functions.html_reader.selectors.zhihu_q import (
     ZhihuQuestionSelector,
 )
+from omnibox_wizard.worker.functions.html_reader.onboarding import (
+    ASSET_ID,
+    FINAL_URL,
+    build_onboarding_content,
+)
 from wizard_common.worker.entity import Task, Image, GeneratedContent, TaskFunction
 
 json_dumps = partial(jsonlib.dumps, separators=(",", ":"), ensure_ascii=False)
@@ -354,6 +359,11 @@ class HTMLReaderV2(BaseFunction):
         input_dict = task.input
         html = input_dict["html"]
         url = input_dict["url"]
+
+        if input_dict.get("onboarding_asset_id") == ASSET_ID and url == FINAL_URL:
+            return build_onboarding_content(
+                html, input_dict.get("title", "")
+            ).model_dump(exclude_none=True)
 
         html = Preprocessor.fix_lazy_images(html)
         html = Preprocessor.convert_img_src(url, html)

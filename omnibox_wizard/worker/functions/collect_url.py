@@ -7,6 +7,11 @@ from pydantic import BaseModel
 from common.trace_info import TraceInfo
 from omnibox_wizard.worker.config import WorkerConfig
 from omnibox_wizard.worker.functions.base_function import BaseFunction
+from omnibox_wizard.worker.functions.html_reader.onboarding import (
+    ASSET_ID,
+    FINAL_URL,
+    SOURCE_URL,
+)
 from wizard_common.worker.entity import Task, TaskFunction
 
 tracer = trace.get_tracer(__name__)
@@ -16,6 +21,7 @@ class ScrapeResponseDto(BaseModel):
     final_url: str
     html: str
     title: str
+    onboarding_asset_id: str | None = None
 
 
 @tracer.start_as_current_span("local.scrape")
@@ -45,6 +51,13 @@ class CollectUrlFunction(BaseFunction):
         url = input_dict["url"]
         span.set_attribute("url", url)
         scrape_result = await self._scrape_url(url)
+        onboarding = {}
+        if (
+            url == SOURCE_URL
+            and scrape_result.final_url == FINAL_URL
+            and scrape_result.onboarding_asset_id == ASSET_ID
+        ):
+            onboarding["onboarding_asset_id"] = ASSET_ID
         return {
             "title": scrape_result.title,
             "next_tasks": [
@@ -54,6 +67,7 @@ class CollectUrlFunction(BaseFunction):
                         "url": scrape_result.final_url,
                         "html": scrape_result.html,
                         "title": scrape_result.title,
+                        **onboarding,
                     },
                 ).model_dump()
             ],

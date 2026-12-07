@@ -305,12 +305,16 @@ class WebAnalysisFunction(BaseFunction):
         else:
             next_function = TaskFunction.COLLECT
 
+        next_input = {"url": url, "html": html, "title": title}
+        if next_function == TaskFunction.COLLECT and (
+            asset_id := task.input.get("onboarding_asset_id")
+        ):
+            next_input["onboarding_asset_id"] = asset_id
+
         return {
             "is_audio": is_audio_content,
             "is_video": is_video,
             "next_tasks": [
-                task.create_next_task(
-                    next_function, {"url": url, "html": html, "title": title}
-                ).model_dump()
+                task.create_next_task(next_function, next_input).model_dump()
             ],
         }

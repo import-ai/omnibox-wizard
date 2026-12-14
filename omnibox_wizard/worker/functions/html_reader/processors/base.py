@@ -45,11 +45,12 @@ class HTMLReaderBaseProcessor(ABC):
             return None
         try:
             parsed = httpx.URL(url)
+            if parsed.scheme not in ("http", "https") or not parsed.host:
+                return None
+            return f"{parsed.scheme}://{parsed.netloc.decode()}/"
         except (httpx.InvalidURL, ValueError):
+            # Accessing host can raise a UnicodeError for malformed IDNA.
             return None
-        if parsed.scheme not in ("http", "https") or not parsed.host:
-            return None
-        return f"{parsed.scheme}://{parsed.netloc.decode()}/"
 
     @classmethod
     @tracer.start_as_current_span("fetch_img")
@@ -58,6 +59,9 @@ class HTMLReaderBaseProcessor(ABC):
     ) -> tuple[str, str] | None:
         origin = cls._origin(page_url)
         target = cls._origin(src)
+        if not target:
+            logger.warning("Skipping invalid image URL: page=%s", origin)
+            return None
         retried = False
         status = None
         try:
@@ -65,10 +69,8 @@ class HTMLReaderBaseProcessor(ABC):
                 timeout=3, transport=httpx.AsyncHTTPTransport(retries=3)
             ) as client:
                 headers = {}
-                if (
-                    origin
-                    and target
-                    and not (origin.startswith("https:") and target.startswith("http:"))
+                if origin and not (
+                    origin.startswith("https:") and target.startswith("http:")
                 ):
                     headers["Referer"] = origin
                 response = await client.get(src, headers=headers)

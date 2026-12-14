@@ -85,3 +85,27 @@ async def test_https_downgrade_skips_referer_and_retry(monkeypatch):
         is None
     )
     assert calls == [None]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mime", ["image/png", "text/plain"])
+async def test_invalid_idna_does_not_abort_batch(monkeypatch, mime):
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    calls = []
+
+    def respond(request):
+        calls.append(request.url.raw_host)
+        return httpx.Response(200, content=png, headers={"Content-Type": mime})
+
+    monkeypatch.setattr(
+        httpx, "AsyncHTTPTransport", lambda **kwargs: httpx.MockTransport(respond)
+    )
+    bad = "https://xn--a.example/photo"
+    images = await HTMLReaderBaseProcessor.get_images(
+        [(bad, "broken"), (SRC, "valid")], page_url=PAGE
+    )
+    assert [image.link for image in images] == [SRC]
+    assert base64.b64decode(images[0].data) == png
+    assert calls == [b"cdn.example"]

@@ -385,7 +385,9 @@ class HTMLReaderV2(BaseFunction):
         return result_dict
 
     @tracer.start_as_current_span("get_images")
-    async def get_images(self, html: str, markdown: str) -> list[Image]:
+    async def get_images(
+        self, html: str, markdown: str, page_url: str | None = None
+    ) -> list[Image]:
         extracted_images = Preprocessor.extract_images(html)
         fetch_src_list: list[tuple[str, str]] = []
 
@@ -393,7 +395,9 @@ class HTMLReaderV2(BaseFunction):
             if src in markdown:
                 fetch_src_list.append((src, alt))
 
-        return await HTMLReaderBaseProcessor.get_images(fetch_src_list)
+        return await HTMLReaderBaseProcessor.get_images(
+            fetch_src_list, page_url=page_url
+        )
 
     @tracer.start_as_current_span("content_selector")
     def parse_with_selector(
@@ -501,7 +505,9 @@ class HTMLReaderV2(BaseFunction):
             except Exception as e:
                 span.record_exception(e)
 
-        images = await self.get_images(html=selected_html or html, markdown=markdown)
+        images = await self.get_images(
+            html=selected_html or html, markdown=markdown, page_url=url
+        )
         return GeneratedContent(
             title=raw_title, markdown=markdown, images=images or None
         )

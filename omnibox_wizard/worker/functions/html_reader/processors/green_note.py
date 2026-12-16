@@ -1,5 +1,4 @@
 import re
-from html import unescape
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -64,7 +63,7 @@ def _gallery_items(source: str, start: int) -> list[str]:
                 .replace(r"\u0026", "&")
                 .replace(r"\x26", "&")
             )
-            url = unescape(raw).replace("&amp;", "&")
+            url = raw.replace("&amp;", "&").replace("&amp;", "&")
             if not _CDN.fullmatch(url):
                 return []
     return []

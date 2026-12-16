@@ -100,3 +100,11 @@ async def test_escaped_query_separator_does_not_discard_gallery(separator, captu
         f"{CDN}2?from=appmsg&tp=webp&wx_lazy=1",
     ]
     capture.set_attribute.assert_any_call("green_note.image_source", "structured")
+
+
+@pytest.mark.asyncio
+async def test_gallery_preserves_query_names_that_look_like_html_entities(capture):
+    src = f"{CDN}1?a=1&copy=2&notices=3&reg=4&amp;amp;tp=webp"
+    data = f"picture_page_info_list: [{{cdn_url:'{src}'}}]"
+    result = await GreenNoteProcessor(config=Mock()).convert(page(1, 0, data), URL)
+    assert result.images[0].link == f"{CDN}1?a=1&copy=2&notices=3&reg=4&tp=webp"

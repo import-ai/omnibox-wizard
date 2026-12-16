@@ -57,7 +57,14 @@ def _gallery_items(source: str, start: int) -> list[str]:
             value = next(tokens, "")
             if len(value) < 2 or value[0] not in ("'", '"') or value[-1] != value[0]:
                 return []
-            url = unescape(value[1:-1].replace(r"\/", "/").replace(r"\u0026", "&"))
+            # JS escapes can wrap twice-encoded HTML query separators.
+            raw = (
+                value[1:-1]
+                .replace(r"\/", "/")
+                .replace(r"\u0026", "&")
+                .replace(r"\x26", "&")
+            )
+            url = unescape(raw).replace("&amp;", "&")
             if not _CDN.fullmatch(url):
                 return []
     return []

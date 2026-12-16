@@ -81,3 +81,22 @@ def test_normal_article_not_matched():
     assert not GreenNoteProcessor(config=Mock()).hit(
         '<div id="js_content">Article</div>', URL
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "separator",
+    [r"\x26", r"\x26amp;", r"\x26amp;amp;", r"\u0026amp;amp;", "&amp;amp;", "&"],
+)
+async def test_escaped_query_separator_does_not_discard_gallery(separator, capture):
+    data = (
+        "picture_page_info_list: ["
+        f"{{cdn_url:'{CDN}1'}},"
+        f"{{cdn_url:'{CDN}2?from=appmsg{separator}tp=webp{separator}wx_lazy=1'}}]"
+    )
+    result = await GreenNoteProcessor(config=Mock()).convert(page(2, 1, data), URL)
+    assert [img.link for img in result.images] == [
+        f"{CDN}1",
+        f"{CDN}2?from=appmsg&tp=webp&wx_lazy=1",
+    ]
+    capture.set_attribute.assert_any_call("green_note.image_source", "structured")

@@ -723,7 +723,7 @@ requires-dist = [
     { name = "sse-starlette", specifier = ">=3.0.2,<4.0.0" },
     { name = "uvicorn", specifier = ">=0.34.2,<0.35.0" },
     { name = "weaviate-client", specifier = ">=4.20.4,<5.0.0" },
-    { name = "wizard-common", git = "https://github.com/import-ai/wizard-common.git?rev=4cf2fee9ef15ef2cb11f048f7629a35388e7f31c" },
+    { name = "wizard-common", git = "https://github.com/import-ai/wizard-common.git?rev=31239f2854290a615782b8907bc5075366a5aa4a" },
 ]
 
 [package.metadata.requires-dev]
@@ -1277,6 +1277,15 @@ wheels = [
 ]
 
 [[package]]
+name = "rfc8785"
+version = "0.1.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ef/2f/fa1d2e740c490191b572d33dbca5daa180cb423c24396b856f5886371d8b/rfc8785-0.1.4.tar.gz", hash = "sha256:e545841329fe0eee4f6a3b44e7034343100c12b4ec566dc06ca9735681deb4da", size = 14321, upload-time = "2024-09-27T16:33:31.206Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4d/78/119878110660b2ad709888c8a1614fce7e2fab39080ab960656dc8605bf6/rfc8785-0.1.4-py3-none-any.whl", hash = "sha256:520d690b448ecf0703691c76e1a34a24ddcd4fc5bc41d589cb7c58ec651bcd48", size = 9240, upload-time = "2024-09-27T16:33:29.683Z" },
+]
+
+[[package]]
 name = "ruff"
 version = "0.15.10"
 source = { registry = "https://pypi.org/simple" }
@@ -1538,7 +1547,7 @@ wheels = [
 [[package]]
 name = "wizard-common"
 version = "0.1.0"
-source = { git = "https://github.com/import-ai/wizard-common.git?rev=4cf2fee9ef15ef2cb11f048f7629a35388e7f31c#4cf2fee9ef15ef2cb11f048f7629a35388e7f31c" }
+source = { git = "https://github.com/import-ai/wizard-common.git?rev=31239f2854290a615782b8907bc5075366a5aa4a#31239f2854290a615782b8907bc5075366a5aa4a" }
 dependencies = [
     { name = "anyascii" },
     { name = "httpx" },
@@ -1548,6 +1557,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pypinyin" },
     { name = "python-common" },
+    { name = "rfc8785" },
     { name = "shortuuid" },
     { name = "sse-starlette" },
     { name = "weaviate-client" },

@@ -723,7 +723,7 @@ requires-dist = [
     { name = "sse-starlette", specifier = ">=3.0.2,<4.0.0" },
     { name = "uvicorn", specifier = ">=0.34.2,<0.35.0" },
     { name = "weaviate-client", specifier = ">=4.20.4,<5.0.0" },
-    { name = "wizard-common", git = "https://github.com/import-ai/wizard-common.git?rev=8bcc34d013bffd6ac9261047690c5c4238ef4d72" },
+    { name = "wizard-common", git = "https://github.com/import-ai/wizard-common.git?rev=178ed4c27dc141a4c4f957f614a402486b61fd2f" },
 ]
 
 [package.metadata.requires-dev]
@@ -1547,7 +1547,7 @@ wheels = [
 [[package]]
 name = "wizard-common"
 version = "0.1.0"
-source = { git = "https://github.com/import-ai/wizard-common.git?rev=8bcc34d013bffd6ac9261047690c5c4238ef4d72#8bcc34d013bffd6ac9261047690c5c4238ef4d72" }
+source = { git = "https://github.com/import-ai/wizard-common.git?rev=178ed4c27dc141a4c4f957f614a402486b61fd2f#178ed4c27dc141a4c4f957f614a402486b61fd2f" }
 dependencies = [
     { name = "anyascii" },
     { name = "httpx" },

@@ -57,9 +57,21 @@ def is_bilibili(url: str) -> bool:
 def is_bilibili_video(url: str) -> bool:
     """Identify resolved desktop and mobile Bilibili video pages."""
     parsed = urlparse(url)
-    if not is_bilibili(url):
+    if parsed.scheme not in ("http", "https") or parsed.hostname not in (
+        "bilibili.com",
+        "www.bilibili.com",
+        "m.bilibili.com",
+    ):
         return False
-    return "/video/BV" in parsed.path or "/list/watchlater" in parsed.path
+
+    bvid = r"BV[0-9A-Za-z]{10}"
+    if parsed.path in ("/list/watchlater", "/list/watchlater/"):
+        video_id = parse_qs(parsed.query).get("bvid", [""])[0]
+        return re.fullmatch(bvid, video_id) is not None
+    return (
+        re.fullmatch(rf"/(?:zh-Hans/)?video/({bvid}|av[0-9]+)/?", parsed.path)
+        is not None
+    )
 
 
 def is_youtube(url: str) -> bool:

@@ -12,10 +12,18 @@ from omnibox_wizard.worker.functions.html_reader.processors.base import (
 
 tracer = trace.get_tracer("RedNoteProcessor")
 
+_XHS_IMAGE_HOSTS = {"sns-webpic-qc.xhscdn.com", "ci.xiaohongshu.com"}
 _XHS_INITIAL_STATE_RE = re.compile(
     r"window\.__INITIAL_STATE__\s*=\s*(\{.*?\});?\s*</script>",
     re.S,
 )
+
+
+def _is_note_image_url(src: str) -> bool:
+    try:
+        return urlparse(src).hostname in _XHS_IMAGE_HOSTS
+    except ValueError:
+        return False
 
 
 class RedNoteProcessor(HTMLReaderBaseProcessor):
@@ -102,7 +110,7 @@ class RedNoteProcessor(HTMLReaderBaseProcessor):
                 for src in images:
                     if not isinstance(src, str):
                         continue
-                    if "sns-webpic-qc.xhscdn.com" not in src:
+                    if not _is_note_image_url(src):
                         continue
 
                     image_key = cls.normalize_image_key(src)
@@ -125,7 +133,7 @@ class RedNoteProcessor(HTMLReaderBaseProcessor):
 
         for image_tag in image_selection:
             src = image_tag.get("src", "")
-            if "sns-webpic-qc.xhscdn.com" not in src:
+            if not _is_note_image_url(src):
                 continue
 
             image_key = cls.normalize_image_key(src)
@@ -146,7 +154,7 @@ class RedNoteProcessor(HTMLReaderBaseProcessor):
 
         for image_tag in image_selection:
             src = image_tag.get("content", "")
-            if "sns-webpic-qc.xhscdn.com" not in src:
+            if not _is_note_image_url(src):
                 continue
 
             image_key = cls.normalize_image_key(src)
@@ -185,7 +193,7 @@ class RedNoteProcessor(HTMLReaderBaseProcessor):
             src = item.get("url")
             if not isinstance(src, str):
                 continue
-            if "sns-webpic-qc.xhscdn.com" not in src:
+            if not _is_note_image_url(src):
                 continue
 
             image_key = cls.normalize_image_key(src)
@@ -198,9 +206,7 @@ class RedNoteProcessor(HTMLReaderBaseProcessor):
         return image_links
 
     @classmethod
-    def desktop_extract(
-        cls, soup: BeautifulSoup
-    ) -> tuple[str | None, str, list[str]]:
+    def desktop_extract(cls, soup: BeautifulSoup) -> tuple[str | None, str, list[str]]:
         title_selection = soup.select("div.note-content div#detail-title")
         content_selection = soup.select(
             "div.note-content div#detail-desc span.note-text"

@@ -16,6 +16,8 @@ tracer = trace.get_tracer("HTMLReaderBaseProcessor")
 
 
 class HTMLReaderBaseProcessor(ABC):
+    IMAGE_PROXY_ORIGIN: str | None = None
+
     def __init__(self, config: WorkerConfig):
         self.config = config
 
@@ -65,8 +67,11 @@ class HTMLReaderBaseProcessor(ABC):
         retried = False
         status = None
         try:
+            proxy = None
+            if target == cls.IMAGE_PROXY_ORIGIN:
+                proxy = os.getenv("OB_SCRAPE_PROXY") or None
             async with httpx.AsyncClient(
-                timeout=3, transport=httpx.AsyncHTTPTransport(retries=3)
+                timeout=3, transport=httpx.AsyncHTTPTransport(retries=3, proxy=proxy)
             ) as client:
                 headers = {}
                 if origin and not (

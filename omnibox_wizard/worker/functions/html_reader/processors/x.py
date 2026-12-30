@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 
 class XProcessor(HTMLReaderBaseProcessor):
+    IMAGE_PROXY_ORIGIN = "https://pbs.twimg.com/"
+
     def hit(self, html: str, url: str) -> bool:
         parsed = urlparse(url)
         if parsed.netloc == "x.com":
@@ -1690,9 +1692,7 @@ class XProcessor(HTMLReaderBaseProcessor):
                     href = child.get("href", "")
                     link_text = child.get_text(strip=True)
                     if href and link_text:
-                        result_parts.append(
-                            self._format_markdown_link(link_text, href)
-                        )
+                        result_parts.append(self._format_markdown_link(link_text, href))
         return "".join(result_parts).strip()
 
     def _parse_article_span(self, span: Tag) -> str:

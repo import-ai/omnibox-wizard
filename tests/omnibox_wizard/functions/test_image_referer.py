@@ -7,6 +7,7 @@ from omnibox_wizard.worker.functions.html_reader.html_reader import HTMLReaderV2
 from omnibox_wizard.worker.functions.html_reader.processors.base import (
     HTMLReaderBaseProcessor,
 )
+from omnibox_wizard.worker.functions.html_reader.processors.x import XProcessor
 
 SRC = "https://cdn.example/image.jpg?token=private"
 PAGE = "https://user:password@site.example:8443/article?key=private#fragment"
@@ -109,3 +110,26 @@ async def test_invalid_idna_does_not_abort_batch(monkeypatch, mime):
     assert [image.link for image in images] == [SRC]
     assert base64.b64decode(images[0].data) == png
     assert calls == [b"cdn.example"]
+
+
+@pytest.mark.asyncio
+async def test_only_x_images_use_scrape_proxy_without_referer(monkeypatch):
+    proxy = "http://proxy.example:8080"
+    src = "https://pbs.twimg.com/media/photo.jpg?name=orig"
+    calls = []
+
+    def transport(**kwargs):
+        def respond(request):
+            calls.append((kwargs.get("proxy"), request.headers.get("referer")))
+            return httpx.Response(200, content=b"photo")
+
+        return httpx.MockTransport(respond)
+
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", transport)
+    monkeypatch.delenv("OB_SCRAPE_PROXY", raising=False)
+    await XProcessor.fetch_img(src)
+    monkeypatch.setenv("OB_SCRAPE_PROXY", proxy)
+    await XProcessor.fetch_img(src)
+    await XProcessor.fetch_img("https://pbs.twimg.com.example/photo.jpg")
+    await HTMLReaderBaseProcessor.fetch_img(src)
+    assert calls == [(None, None), (proxy, None), (None, None), (None, None)]

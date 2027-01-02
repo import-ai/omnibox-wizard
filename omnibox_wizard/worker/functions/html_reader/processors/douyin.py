@@ -2,7 +2,7 @@ import asyncio
 import json
 import re
 from html import unescape
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from bs4 import BeautifulSoup
 from wizard_common.worker.entity import GeneratedContent, Image
@@ -145,6 +145,76 @@ def visible_post_kind(soup: BeautifulSoup) -> str | None:
     return None
 
 
+def _valid_image_url(src: object) -> bool:
+    if not isinstance(src, str):
+        return False
+    try:
+        parsed = urlparse(src)
+        return (
+            parsed.scheme == "https"
+            and (parsed.hostname or "").endswith(".douyinpic.com")
+            and bool(parsed.path.strip("/"))
+        )
+    except ValueError:
+        return False
+
+
+def _same_post(detail: dict, current_id: str | None, url: str) -> bool:
+    post_id = str(detail.get("awemeId") or "")
+    parsed = urlparse(url)
+    ids = parse_qs(parsed.query, keep_blank_values=True).get("modal_id", [])
+    if match := re.fullmatch(r"/(?:share/)?(?:note|video)/(\d+)/?", parsed.path):
+        ids.append(match[1])
+    if current_id:
+        ids.append(current_id)
+    return post_id.isdecimal() and set(ids) == {post_id}
+
+
+def _image_groups(
+    detail: dict, panel_links: list[str], current_id: str | None, url: str
+) -> list[list[str]]:
+    """Expand a partially rendered panel only when every visible image lines up."""
+    entries = _image_entries(detail)
+    panel = [[src] for src in panel_links]
+    if panel and (
+        len(panel) >= len(entries) or not _same_post(detail, current_id, url)
+    ):
+        return panel
+
+    groups = []
+    for entry in entries:
+        urls = entry.get("urlList") if isinstance(entry, dict) else None
+        groups.append(
+            [src for src in urls if _valid_image_url(src)]
+            if isinstance(urls, list)
+            else []
+        )
+    if not panel:
+        return groups
+
+    # CDN variants of one picture may differ, but its position must be unique.
+    positions: dict[str, int] = {}
+    for index, urls in enumerate(groups):
+        if not urls:
+            return panel
+        for src in urls:
+            key = _image_key(src)
+            if not key or positions.setdefault(key, index) != index:
+                return panel
+
+    previous = -1
+    for src in panel_links:
+        if not _valid_image_url(src):
+            return panel
+        index = positions.get(_image_key(src), -1)
+        if index <= previous:
+            return panel
+        previous = index
+        # Try the displayed variant first, then the other URLs for this image.
+        groups[index] = list(dict.fromkeys([src, *groups[index]]))
+    return groups
+
+
 class DouyinProcessor(HTMLReaderBaseProcessor):
     def hit(self, html: str, url: str) -> bool:
         host = urlparse(url).hostname or ""
@@ -158,11 +228,7 @@ class DouyinProcessor(HTMLReaderBaseProcessor):
 
     async def _download_first(self, urls: list, name: str) -> Image | None:
         for src in urls:
-            if not isinstance(src, str):
-                continue
-            parsed = urlparse(src)
-            host = parsed.hostname or ""
-            if parsed.scheme != "https" or not host.endswith(".douyinpic.com"):
+            if not _valid_image_url(src):
                 continue
             images = await self.get_images([(src, name)])
             if images:
@@ -173,16 +239,9 @@ class DouyinProcessor(HTMLReaderBaseProcessor):
         soup = BeautifulSoup(html, "html.parser")
         detail = parse_video_detail(soup) or {}
 
-        # Prefer the image panel: it always reflects the displayed post, while
-        # RENDER_DATA can still describe a previously opened one.
         panel_links = image_panel_links(soup)
-        if panel_links:
-            url_groups: list[list] = [[link] for link in panel_links]
-        else:
-            url_groups = [
-                entry.get("urlList") if isinstance(entry, dict) else []
-                for entry in _image_entries(detail)
-            ]
+        current_id = active_post_id(soup)
+        url_groups = _image_groups(detail, panel_links, current_id, url)
 
         downloaded = await asyncio.gather(
             *(
@@ -194,7 +253,6 @@ class DouyinProcessor(HTMLReaderBaseProcessor):
 
         # RENDER_DATA can describe a previously opened post, so trust it only
         # when it matches the post the page is showing right now.
-        current_id = active_post_id(soup)
         detail_id = str(detail.get("awemeId") or "")
         stale = bool(panel_links) and current_id is not None and current_id != detail_id
         desc = image_post_text(soup) if stale else _post_text(detail, "desc")

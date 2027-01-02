@@ -187,10 +187,8 @@ class FileReader(BaseFunction):
         resource_id: str = task_input["resource_id"]
         mimetype: str = task_input["mimetype"]
 
-        # Extract additional parameters for video processing
         language: str = task_input.get("language", "zh")
         style: str = task_input.get("style", "Concise Style")
-        include_screenshots: bool = task_input.get("include_screenshots", True)
         include_links: bool = task_input.get("include_links", False)
 
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -201,7 +199,6 @@ class FileReader(BaseFunction):
                 self.base_url, task, {"file_size": os.path.getsize(local_path)}
             )
             try:
-                # Pass additional parameters for video processing
                 convert_params = {
                     "file_content_length_limit": limits.get(
                         "file_content_length_limit",
@@ -209,7 +206,6 @@ class FileReader(BaseFunction):
                     ),
                     "language": language,
                     "style": style,
-                    "include_screenshots": include_screenshots,
                     "include_links": include_links,
                 }
                 markdown, images, metadata = await self.convertor.convert(

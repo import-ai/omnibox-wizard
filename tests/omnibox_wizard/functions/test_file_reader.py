@@ -1,7 +1,9 @@
 import mimetypes
 import os
 import tempfile
+from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from dotenv import load_dotenv
@@ -149,27 +151,24 @@ async def test_convertor_rejects_content_above_system_limit(tmp_path):
 async def test_file_reader_raises_localized_content_limit_error(
     language: str | None,
     expected: str,
+    monkeypatch,
 ):
     limit = TaskConfig().file_content_length_limit
     length = limit + 1
 
-    class TooLongConvertor:
-        async def convert(self, *args, **kwargs):
-            raise CommonException(
-                "FILE_CONTENT_TOO_LONG",
-                format_content_too_long_message(
-                    length,
-                    limit,
-                    kwargs.get("language"),
-                ),
-            )
-
     async def download(namespace_id: str, resource_id: str, target: str):
-        return None
+        Path(target).write_text("a" * length, encoding="utf-8")
 
-    reader = object.__new__(FileReader)
-    reader.convertor = TooLongConvertor()
-    reader.download = download
+    config = SimpleNamespace(
+        backend=SimpleNamespace(base_url="http://unused.invalid"),
+        task=TaskConfig(file_content_length_limit=length),
+    )
+    reader = FileReader(config)
+    monkeypatch.setattr(reader, "download", download)
+    monkeypatch.setattr(
+        "omnibox_wizard.worker.functions.file_reader.check_task_quota",
+        AsyncMock(return_value={"file_content_length_limit": limit}),
+    )
 
     task_input = {
         "title": "Large file",
